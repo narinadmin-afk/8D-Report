@@ -143,6 +143,14 @@ export async function deleteReport(id: string): Promise<boolean> {
   return result.affectedRows > 0;
 }
 
+export async function reportExists(id: string): Promise<boolean> {
+  const [rows] = await getPool().execute<RowDataPacket[]>(
+    "SELECT 1 AS found FROM reports WHERE id = ? LIMIT 1",
+    [id],
+  );
+  return rows.length > 0;
+}
+
 export async function saveAttachment(input: {
   reportId: string;
   step: string;

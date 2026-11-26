@@ -78,6 +78,7 @@ lib/
 db/schema.sql                 # ตาราง TiDB Cloud (MySQL compatible)
 supabase/schema.sql           # ตาราง, RLS และ Storage bucket
 scripts/db-init.ts            # bun run db:init — สร้าง database/ตาราง/seed บน TiDB Cloud
+scripts/db-cleanup.ts         # bun run db:cleanup — ลบไฟล์แนบกำพร้า (มี --dry-run)
 ```
 
 ## เชื่อมต่อ TiDB Cloud
@@ -121,6 +122,24 @@ bun run db:init --no-seed  # สร้างตารางอย่างเด
 - กดลบไฟล์แนบในฟอร์มจะเรียก `DELETE /api/attachments/[id]` ลบไบต์ออกจาก DB ทันที ถ้าลบไม่สำเร็จไฟล์จะยังอยู่ในฟอร์มเพื่อให้กดซ้ำ
 - ตัวแปร `TIDB_*` เป็นความลับฝั่งเซิร์ฟเวอร์ อย่าใส่ในไฟล์ที่ commit (`.env.local` ถูก ignore อยู่แล้ว)
 - `NEXT_PUBLIC_DATA_BACKEND` ถูกฝังตอน build — เปลี่ยนค่าแล้วต้อง build ใหม่ (โหมด dev อ่านค่าใหม่เมื่อรีสตาร์ท)
+
+### ลบไฟล์แนบกำพร้า (`bun run db:cleanup`)
+
+ไฟล์แนบกำพร้า = แถวใน `report_attachments` ที่ `report_id` ไม่มีรายงานอยู่ใน `reports` แล้ว
+(เช่นรายงานถูกลบผ่าน SQL โดยตรง หรือข้อมูลจากโค้ดรุ่นก่อนที่ยังไม่มี endpoint สำหรับลบ)
+ไบต์ของไฟล์จะค้างกินพื้นที่ใน TiDB โดยไม่มีใครเปิดถึง
+
+```bash
+bun run db:cleanup --dry-run   # ดูรายการที่จะลบ (id, ขั้น, ขนาด, report_id) — ไม่แตะข้อมูล
+bun run db:cleanup             # ลบจริง แล้วรายงานจำนวนแถวที่ลบ
+```
+
+- ตรวจด้วย `LEFT JOIN reports … WHERE r.id IS NULL` ชุดเดียวกับที่ใช้ลบ แถวที่ยังผูกกับรายงานจริงจึงไม่ถูกแตะ
+- ถ้าไม่มีอะไรให้ลบจะพิมพ์ `✅ ไม่มีไฟล์แนบกำพร้า — ไม่ต้องลบอะไร`
+- ถ้ายังไม่ได้รัน `db:init` จะได้ error พร้อม hint ให้รัน `bun run db:init` (ไม่ลบอะไรทั้งสิ้น)
+
+**ควรใช้เมื่อไหร่:** หลังลบรายงานด้วย SQL เอง (แอปจะลบไฟล์แนบให้เฉพาะเมื่อลบผ่าน `DELETE /api/reports/[id]`),
+หลังย้าย/นำเข้าข้อมูลข้าม environment, หรือเป็นงานประจำ (เช่นเดือนละครั้ง) เพื่อกันข้อมูลขยะสะสม
 
 ### แก้ปัญหาที่พบบ่อย (TiDB)
 
